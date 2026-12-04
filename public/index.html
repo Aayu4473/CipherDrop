@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptaChat - End-to-End Encrypted Communication</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Courier New", Courier, monospace; } /* Terminal font */
+        body { display: flex; height: 100vh; background: #050a0f; color: #f8fafc; overflow: hidden; }
+        
+        /* Canvas Background */
+       #data-stream-bg { position: fixed; inset: 0; z-index: 50; opacity: 0.6; pointer-events: none; }
+
+        /* Cyberpunk Glassmorphism Card */
+        #auth-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 100; background: radial-gradient(circle at center, rgba(5,10,15,0.4) 0%, rgba(5,10,15,0.9) 100%); }
+        .auth-card { 
+            background: rgba(10, 20, 30, 0.6); 
+            backdrop-filter: blur(12px); 
+            -webkit-backdrop-filter: blur(12px);
+            padding: 40px; 
+            width: 380px; 
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            box-shadow: 0 0 40px rgba(2, 132, 199, 0.2), inset 0 0 20px rgba(56, 189, 248, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Tech borders */
+        .auth-card::before { content: ''; position: absolute; top: 0; left: 0; width: 30px; height: 2px; background: #38bdf8; }
+        .auth-card::after { content: ''; position: absolute; bottom: 0; right: 0; width: 30px; height: 2px; background: #38bdf8; }
+
+        .auth-header { display: flex; justify-content: space-between; font-size: 0.75rem; color: #10b981; margin-bottom: 25px; letter-spacing: 1px; }
+        .blink-dot { height: 8px; width: 8px; background-color: #10b981; border-radius: 50%; display: inline-block; animation: blink 1.5s infinite; box-shadow: 0 0 8px #10b981; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        .auth-card h2 { margin-bottom: 25px; font-size: 1.4rem; color: #e2e8f0; text-transform: uppercase; letter-spacing: 2px; }
+        
+        /* Neon Inputs */
+        .auth-card input { 
+            width: 100%; padding: 12px; margin-bottom: 20px; 
+            background: rgba(0, 0, 0, 0.3); 
+            color: #38bdf8; 
+            border: none;
+            border-bottom: 1px solid #334155;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+        }
+        .auth-card input:focus { outline: none; border-bottom: 1px solid #38bdf8; box-shadow: 0 10px 10px -10px rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.05); }
+        .auth-card input::placeholder { color: #475569; }
+
+        /* Cyber Buttons */
+        .auth-card button { 
+            width: 100%; padding: 12px; margin-top: 10px; border: 1px solid #0284c7; 
+            background: rgba(2, 132, 199, 0.1); color: #38bdf8; font-weight: bold; cursor: pointer; 
+            text-transform: uppercase; letter-spacing: 1px; transition: all 0.2s;
+        }
+        .auth-card button:hover { background: rgba(2, 132, 199, 0.4); box-shadow: 0 0 15px rgba(2, 132, 199, 0.4); }
+        .auth-card button.secondary { background: transparent; border: 1px solid #334155; color: #94a3b8; margin-top: 15px; }
+        .auth-card button.secondary:hover { border: 1px solid #94a3b8; background: rgba(148, 163, 184, 0.1); box-shadow: none; }
+        #sidebar {  position: relative; z-index: 10; width: 280px; background: #1e293b; border-right: 1px solid #334155; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 16px; border-bottom: 1px solid #334155; }
+        .user-list { flex: 1; overflow-y: auto; list-style: none; }
+        .user-item { padding: 12px 16px; border-bottom: 1px solid #334155; cursor: pointer; transition: 0.2s; }
+        .user-item:hover, .user-item.active { background: #334155; }
+        
+        #chat-panel { position: relative; z-index: 10; flex: 1; display: flex; flex-direction: column; background: #0f172a; }
+        .chat-header { padding: 16px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+        .messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .msg { padding: 12px 16px; border-radius: 8px; max-width: 75%; line-height: 1.4; font-size: 0.9rem; }
+        .msg.system { align-self: center; background: #1e293b; color: #94a3b8; font-size: 0.8rem; }
+        .msg.sent { background: #0369a1; align-self: flex-end; }
+        .msg.file { background: #1e293b; border: 1px solid #10b981; align-self: flex-start; }
+        
+        .chat-footer { padding: 16px; border-top: 1px solid #334155; display: flex; flex-direction: column; gap: 10px; background: #1e293b; }
+        .controls-row { display: flex; gap: 10px; align-items: center; }
+        .file-info { font-size: 0.85rem; color: #38bdf8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .btn { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        .btn-choose { background: #475569; color: #fff; }
+        .btn-send { background: #10b981; color: #fff; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .badge { background: #10b981; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+
+    <canvas id="data-stream-bg"></canvas>
+
+    <div id="auth-overlay">
+        <div class="auth-card">
+            <div class="auth-header">
+                <span><span class="blink-dot"></span> NODE STATUS: AWAITING HANDSHAKE</span>
+                <span style="color:#475569;">v2.0</span>
+            </div>
+            <h2>CipherDrop_</h2>
+            <input type="text" id="auth-username" placeholder="IDENTIFIER // USERNAME">
+            <input type="password" id="auth-password" placeholder="DECRYPTION_KEY // PASSWORD">
+            <button onclick="handleAuth('/api/login')">Initialize E2EE Tunnel</button>
+            <button class="secondary" onclick="handleAuth('/api/register')">Provision New Node</button>
+            <p id="auth-status" style="margin-top:20px; font-size: 0.8rem; color:#ef4444; text-align:center; height: 15px;"></p>
+        </div>
+    </div>
+    <div id="sidebar">
+        <div class="sidebar-header">
+            <h3 style="color:#38bdf8;">Encrypted Node</h3>
+            <p id="current-user-tag" style="font-size: 0.8rem; color: #94a3b8; margin-top:4px;">Not authenticated</p>
+        </div>
+        <ul id="user-list-ui" class="user-list"></ul>
+    </div>
+
+    <div id="chat-panel">
+        <div class="chat-header">
+            <div>
+                <span id="target-user-title">Select an active contact</span>
+                <span id="crypto-badge" class="badge" style="display:none; margin-left:8px;">RSA-2048 / AES-GCM</span>
+            </div>
+        </div>
+        
+        <div class="messages" id="messages-container">
+            <div class="msg system">Select an authorized contact on the left to establish an E2EE session.</div>
+        </div>
+        
+        <div class="chat-footer">
+            <input type="file" id="real-file-input" style="display:none;">
+            <div class="controls-row">
+                <button class="btn btn-choose" id="btn-pick-file" onclick="document.getElementById('real-file-input').click()" disabled>
+                    📁 Choose File
+                </button>
+                <span class="file-info" id="selected-file-name">No file selected</span>
+                <button class="btn btn-send" id="btn-transmit" onclick="processAndSendFile()" disabled>
+                    🔒 Encrypt & Send
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io({
+            transports: ['polling', 'websocket'],
+            reconnection: true
+        });
+
+        socket.on('connect', () => {
+            if (currentUser && currentUser.id) {
+                 socket.emit('join_room', currentUser.id);
+            }
+        });
+        let currentUser = null;
+        let token = null;
+        let rsaKeyPair = null;
+        let selectedContact = null;
+        let chosenFile = null;
+
+        function arrayBufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary);
+        }
+
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        document.getElementById('real-file-input').addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                chosenFile = e.target.files[0];
+                document.getElementById('selected-file-name').innerText = `Selected: ${chosenFile.name} (${(chosenFile.size / 1024).toFixed(1)} KB)`;
+                if (selectedContact) {
+                    document.getElementById('btn-transmit').disabled = false;
+                }
+            }
+        });
+
+        // 1. Web Crypto Engine
+        async function initializeCrypto() {
+            rsaKeyPair = await window.crypto.subtle.generateKey(
+                { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+                true,
+                ["encrypt", "decrypt"]
+            );
+
+            const exportedKey = await window.crypto.subtle.exportKey("spki", rsaKeyPair.publicKey);
+            const publicKeyBase64 = arrayBufferToBase64(exportedKey);
+
+            await fetch('/api/keys/public', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ publicKeyText: publicKeyBase64 })
+            });
+        }
+
+        async function importPublicKey(pemBase64) {
+            const binaryDer = base64ToArrayBuffer(pemBase64);
+            return await window.crypto.subtle.importKey(
+                "spki", binaryDer,
+                { name: "RSA-OAEP", hash: "SHA-256" },
+                true, ["encrypt"]
+            );
+        }
+
+        // 2. Authentication
+        async function handleAuth(endpoint) {
+            const username = document.getElementById('auth-username').value;
+            const password = document.getElementById('auth-password').value;
+            const statusEl = document.getElementById('auth-status');
+
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.error || 'Request failed');
+
+                if (endpoint === '/api/register') {
+                    statusEl.style.color = '#34d399';
+                    statusEl.innerText = 'Registration complete! Now click Login.';
+                    return;
+                }
+
+                token = data.token;
+                currentUser = { id: data.user_id, username: data.username };
+                document.getElementById('auth-overlay').style.display = 'none';
+                document.getElementById('data-stream-bg').style.display = 'none'; // <-- Add this line!
+                document.getElementById('current-user-tag').innerText = `Logged as: ${data.username} (ID: ${data.user_id})`;
+
+                // Join personal socket channel
+                socket.emit('join_room', currentUser.id);
+
+                await initializeCrypto();
+                await loadContacts();
+            } catch (err) {
+                statusEl.style.color = '#f87171';
+                statusEl.innerText = err.message;
+            }
+        }
+
+        async function loadContacts() {
+            const res = await fetch('/api/users', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const users = await res.json();
+            const listEl = document.getElementById('user-list-ui');
+            listEl.innerHTML = '';
+
+            users.forEach(u => {
+                const li = document.createElement('li');
+                li.className = 'user-item';
+                li.innerText = `${u.username} (ID: ${u.user_id})`;
+                li.onclick = () => selectUser(u, li);
+                listEl.appendChild(li);
+            });
+        }
+
+        function selectUser(user, element) {
+            document.querySelectorAll('.user-item').forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+            selectedContact = user;
+            document.getElementById('target-user-title').innerText = `Secure Channel: ${user.username}`;
+            document.getElementById('crypto-badge').style.display = 'inline-block';
+            document.getElementById('btn-pick-file').disabled = false;
+            if (chosenFile) {
+                document.getElementById('btn-transmit').disabled = false;
+            }
+        }
+
+        // 3. Hybrid Encryption & Transmission
+        async function processAndSendFile() {
+            if (!chosenFile || !selectedContact) return;
+
+            const sendBtn = document.getElementById('btn-transmit');
+            sendBtn.disabled = true;
+            sendBtn.innerText = 'Encrypting...';
+
+            try {
+                // Re-fetch recipient public key dynamically
+                const userRes = await fetch('/api/users', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const users = await userRes.json();
+                const target = users.find(u => u.user_id === selectedContact.user_id);
+
+                if (!target || !target.public_key_text) {
+                    throw new Error('Recipient has not generated their RSA Public Key yet!');
+                }
+
+                const rawFileBuffer = await chosenFile.arrayBuffer();
+
+                // 1. Generate one-time symmetric AES-GCM Key (256-bit) + 12-byte IV
+                const aesKey = await window.crypto.subtle.generateKey(
+                    { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]
+                );
+                const iv = window.crypto.getRandomValues(new Uint8Array(12));
+
+                // 2. Encrypt File ArrayBuffer with AES-GCM
+                const encryptedFileBuffer = await window.crypto.subtle.encrypt(
+                    { name: "AES-GCM", iv: iv }, aesKey, rawFileBuffer
+                );
+
+                // 3. Export AES key & Encrypt it with Receiver's RSA Public Key
+                const rawAesKey = await window.crypto.subtle.exportKey("raw", aesKey);
+                const receiverPublicKey = await importPublicKey(target.public_key_text);
+                const encryptedAesKeyBuffer = await window.crypto.subtle.encrypt(
+                    { name: "RSA-OAEP" }, receiverPublicKey, rawAesKey
+                );
+
+                // 4. Send over Socket.io
+                const payload = {
+                    senderId: currentUser.id,
+                    receiverId: selectedContact.user_id,
+                    fileName: chosenFile.name,
+                    encryptedAesKey: arrayBufferToBase64(encryptedAesKeyBuffer),
+                    ivHex: Array.from(iv).map(b => b.toString(16).padStart(2, '0')).join(''),
+                    encryptedBlobBase64: arrayBufferToBase64(encryptedFileBuffer)
+                };
+
+                socket.emit('send_encrypted_payload', payload);
+                displayMessage(`🔒 <b>Dispatched Encrypted:</b> ${chosenFile.name}<br><small style="color:#38bdf8;">Cipher Payload: AES-256 + RSA-2048 Enveloping</small>`, 'sent');
+
+                chosenFile = null;
+                document.getElementById('real-file-input').value = '';
+                document.getElementById('selected-file-name').innerText = 'No file selected';
+            } catch (err) {
+                alert(`Encryption/Dispatch Error: ${err.message}`);
+            } finally {
+                sendBtn.innerText = '🔒 Encrypt & Send';
+                sendBtn.disabled = !chosenFile;
+            }
+        }
+
+        // 4. Real-time Receiver Pipeline
+        socket.on('receive_encrypted_payload', async (data) => {
+            const { fileName, encryptedAesKey, ivHex, encryptedBlobBase64, senderId } = data;
+
+            try {
+                const encAesBuffer = base64ToArrayBuffer(encryptedAesKey);
+                const decryptedRawAesKey = await window.crypto.subtle.decrypt(
+                    { name: "RSA-OAEP" }, rsaKeyPair.privateKey, encAesBuffer
+                );
+
+                const importedAesKey = await window.crypto.subtle.importKey(
+                    "raw", decryptedRawAesKey, { name: "AES-GCM" }, false, ["decrypt"]
+                );
+
+                const iv = new Uint8Array(ivHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+                const encFileBuffer = base64ToArrayBuffer(encryptedBlobBase64);
+                const decryptedFileBuffer = await window.crypto.subtle.decrypt(
+                    { name: "AES-GCM", iv: iv }, importedAesKey, encFileBuffer
+                );
+
+                const blob = new Blob([decryptedFileBuffer]);
+                const downloadUrl = URL.createObjectURL(blob);
+                displayIncomingFile(fileName, downloadUrl, senderId);
+            } catch (err) {
+                console.error("Decryption failed:", err);
+                displayMessage(`⚠️ Received payload for "${fileName}", but local private key could not decrypt it.`, 'system');
+            }
+        });
+
+        function displayMessage(html, type) {
+            const container = document.getElementById('messages-container');
+            const div = document.createElement('div');
+            div.className = `msg ${type}`;
+            div.innerHTML = html;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function displayIncomingFile(fileName, url, senderId) {
+            const container = document.getElementById('messages-container');
+            const div = document.createElement('div');
+            div.className = 'msg file';
+            div.innerHTML = `
+                <b>📥 Incoming Secure File:</b> ${fileName}<br>
+                <span style="font-size:0.75rem; color:#34d399;">✓ Decrypted with your RSA-2048 Private Key</span><br><br>
+                <a href="${url}" download="${fileName}" style="display:inline-block; padding:6px 12px; background:#10b981; color:#fff; font-weight:bold; text-decoration:none; border-radius:4px;">💾 Download File</a>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+// Data Stream Canvas Animation
+        const canvas = document.getElementById('data-stream-bg');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const chars = '01ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = Array.from({length: columns}).fill(1);
+
+        function drawStream() {
+            ctx.fillStyle = 'rgba(5, 10, 15, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#0ea5e9'; // Cyan text
+            ctx.font = fontSize + 'px Courier New';
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars.charAt(Math.floor(Math.random() * chars.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        
+        // Run animation loop
+        setInterval(drawStream, 33);
+
+        // Adjust canvas on resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+    </script>
+</body>
+</html>

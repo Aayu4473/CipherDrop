@@ -13,7 +13,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
     transports: ['polling', 'websocket'],
-    cors: { origin: '*' }
+    cors: { origin: '*' },
+    maxHttpBufferSize: 50*1024*1024 //upto 50MB
 });
 
 const JWT_SECRET = process.env.JWT_SECRET || 'cryptachat_enterprise_secret_key_2026';

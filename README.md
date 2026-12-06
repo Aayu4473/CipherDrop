@@ -188,19 +188,20 @@ CREATE TABLE IF NOT EXISTS file_metadata (
 
 ## API overview
 
-`[TODO: replace with your real routes. Open server.js and list every route, its method and whether it uses the JWT middleware.]`
+All protected routes validate a `Bearer <token>` header via the `authenticateToken` JWT middleware (`jsonwebtoken`, 8-hour expiry).
 
 | Endpoint | Auth required | Purpose |
 | --- | --- | --- |
-| `POST /api/login` `[TODO: confirm]` | No | Log in and receive a JWT |
-| `POST /api/register` `[TODO: confirm path]` | No | Create an account and publish the public key |
-| `GET /api/users` `[TODO: confirm]` | Yes | List users available to message |
-| `GET /api/keys/public` `[TODO: confirm path and params]` | Yes | Fetch a user's RSA public key |
-| `POST /api/files` `[TODO: confirm path]` | Yes | Upload ciphertext, wrapped key and IV |
-| `GET /api/files/:id` `[TODO: confirm path]` | Yes, sender or receiver only | Download ciphertext, wrapped key and IV |
+| `POST /api/register` | No | Hash password with `bcryptjs` and create a new user account (`AUTH_REGISTER_SUCCESS`) |
+| `POST /api/login` | No | Verify credentials and issue a signed JWT (`AUTH_LOGIN_SUCCESS`) |
+| `POST /api/keys/public` | Yes | Upload or upsert the authenticated user's RSA-2048 public key (`KEY_REGISTRY_UPDATE`) |
+| `GET /api/users` | Yes | List all other registered users along with their RSA public keys |
+| `GET /api/files/:fileId` | Yes, sender or receiver only | IDOR-protected retrieval of a stored file's ciphertext (`BYTEA`), wrapped AES key, and IV |
 
-Real-time events (Socket.io): The event emitted when a file or message arrives.
-
+**Real-time events (Socket.io):**
+* `join_room` *(client → server)*: Registers the connected socket into personal room `user_<userId>` (`SOCKET_CONNECTED`).
+* `send_encrypted_payload` *(client → server)*: Persists the encrypted binary blob (`BYTEA`), wrapped AES key, and IV into PostgreSQL `file_metadata` (`FILE_TRANSFER_STORED`) and relays the payload to the recipient's room.
+* `receive_encrypted_payload` *(server → client)*: Emitted to `user_<receiverId>` when an encrypted file or message arrives for client-side decryption.
 ---
 
 ## Testing and results

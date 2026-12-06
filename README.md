@@ -9,19 +9,18 @@
 **Live demo:** https://cipherdrop-wxk2.onrender.com | **Source:** https://github.com/Aayu4473/CipherDrop
 **Stack:** JavaScript, Node.js, Express.js, Socket.io, PostgreSQL (Neon), Web Crypto API, JWT, bcrypt, Winston. Hosted on Render.
 
-![CipherDrop chat and encrypted file transfer between two users](docs/screenshots/chat-file-transfer.png)
+![CipherDrop chat and encrypted file transfer between two users](docs/screenshots/msg_window.png)
 
 ---
 
 ## Try it in 30 seconds
 
 1. Open https://cipherdrop-wxk2.onrender.com. The app runs on a free tier, so the **first load can take about a minute** while the server wakes up.
-2. Test accounts: `[TODO: test username / password for user A]` and `[TODO: test username / password for user B]`. Or register your own two accounts.
+2. Test accounts:
+   - User A: `Radha` / `radha`
+   - User B: `Harry` / `harry`.
 3. Log in as user A in one browser window and as user B in a private window.
 4. Send a file and a message from A to B, then download and open the file as B.
-
-![Demo: send an encrypted file from one user and decrypt it as the other](docs/demo.gif)
-`[TODO: record a 15-30 second GIF of steps 3-4 and save it as docs/demo.gif]`
 
 ---
 
@@ -29,7 +28,7 @@
 
 - **Problem:** Typical file-sharing tools protect data only in transit (TLS). Anyone with access to the server or its database can read stored files.
 - **My role:** I designed and built the whole application: client-side cryptography, REST API, database schema, real-time layer and cloud deployment. `[TODO: confirm you were the only contributor]` I built it during my IT Data Security internship at Chambal Fertilisers and Chemicals Limited (CFCL). `[TODO: confirm this wording is allowed by CFCL]`
-- **Outcome:** The app is live on Render with a Neon PostgreSQL database. The database holds only ciphertext, RSA-wrapped keys and IVs (see the [database screenshot](docs/screenshots/neon-encrypted-db.png)).
+- **Outcome:** The app is live on Render with a Neon PostgreSQL database. The database holds only ciphertext, RSA-wrapped keys and IVs (see the [database screenshot](docs/screenshots/tableneon.png)).
 
 ---
 

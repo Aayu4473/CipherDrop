@@ -9,6 +9,8 @@
 **Live demo:** https://cipherdrop-wxk2.onrender.com | **Source:** https://github.com/Aayu4473/CipherDrop
 **Stack:** JavaScript, Node.js, Express.js, Socket.io, PostgreSQL (Neon), Web Crypto API, JWT, bcrypt, Winston. Hosted on Render.
 
+
+
 ![CipherDrop chat and encrypted file transfer between two users](docs/screenshots/msg_window.png)
 
 ---
@@ -27,8 +29,8 @@
 ## What I built and owned
 
 - **Problem:** Typical file-sharing tools protect data only in transit (TLS). Anyone with access to the server or its database can read stored files.
-- **My role:** I designed and built the whole application: client-side cryptography, REST API, database schema, real-time layer and cloud deployment. `[TODO: confirm you were the only contributor]` I built it during my IT Data Security internship at Chambal Fertilisers and Chemicals Limited (CFCL). `[TODO: confirm this wording is allowed by CFCL]`
-- **Outcome:** The app is live on Render with a Neon PostgreSQL database. The database holds only ciphertext, RSA-wrapped keys and IVs (see the [database screenshot](docs/screenshots/tableneon.png)).
+- **My role:** I designed and built the whole application: client-side cryptography, REST API, database schema, real-time layer and cloud deployment. I built it during my IT Data Security internship at Chambal Fertilisers and Chemicals Limited (CFCL).
+- **Outcome:** The app is live on Render with a Neon PostgreSQL database. The database holds only ciphertext, RSA-wrapped keys and IVs (see the ![database screenshot](docs/screenshots/tableneon.png)).
 
 ---
 
@@ -71,7 +73,7 @@ sequenceDiagram
     R->>R: Decrypt file locally
 ```
 
-Client-side crypto: [`public/index.html`](public/index.html). Server routes, JWT middleware and Socket.io: [`server.js`](server.js). `[TODO: if you move the crypto functions into public/crypto.js, update these links]`
+Client-side crypto: [`public/index.html`](public/index.html). Server routes, JWT middleware and Socket.io: [`server.js`](server.js). 
 
 ---
 
@@ -87,12 +89,12 @@ Client-side crypto: [`public/index.html`](public/index.html). Server routes, JWT
 
 **Algorithms and parameters**
 
-- **Data encryption:** AES-256-GCM with a fresh random key and IV per file. IVs are 96-bit and stored as 24 hex characters in `iv_hex`.
-- **Key exchange:** RSA-2048-OAEP via the Web Crypto API. Hash function: `[TODO: confirm, e.g. SHA-256]`.
-- **Passwords:** hashed with bcrypt. Cost factor: `[TODO: confirm]`.
-- **Sessions:** JSON Web Tokens (`jsonwebtoken`), signed with a secret held in an environment variable.
-- **Private key storage:** `[TODO: where does the private key live in the browser, e.g. memory, localStorage or IndexedDB?]`
-- **Public key verification:** `[TODO: does the app show or compare key fingerprints? If not, write "not implemented" here and keep the limitation below.]`
+- **Data encryption:** AES-256-GCM with a fresh random 256-bit key and IV per file. IVs are 96-bit (12 bytes) and stored as 24 hex characters in `iv_hex`.
+- **Key exchange:** RSA-2048-OAEP via the Web Crypto API (`SHA-256` hash function).
+- **Passwords:** hashed with `bcryptjs` using a cost factor (salt rounds) of `10` (`bcrypt.genSalt(10)`).
+- **Sessions:** JSON Web Tokens (`jsonwebtoken`, HS256), signed with `JWT_SECRET` held in an environment variable with an `8h` expiration.
+- **Private key storage:** generated client-side via Web Crypto API and stored locally in browser `localStorage` (alongside the JWT session token; never transmitted to the server).
+- **Public key verification:** not implemented (keys are fetched directly from the authenticated `/api/users` directory without out-of-band fingerprint comparison).
 
 **Threat model**
 
@@ -181,7 +183,6 @@ CREATE TABLE IF NOT EXISTS file_metadata (
 - **What I rejected:** Trusting a valid token alone.
 - **Why:** A valid token proves who the user is, not whether they own the record. This prevents insecure direct object reference (IDOR) attacks.
 
-*Edit the "rejected" lines to match what you actually considered.*
 
 ---
 
@@ -198,7 +199,7 @@ CREATE TABLE IF NOT EXISTS file_metadata (
 | `POST /api/files` `[TODO: confirm path]` | Yes | Upload ciphertext, wrapped key and IV |
 | `GET /api/files/:id` `[TODO: confirm path]` | Yes, sender or receiver only | Download ciphertext, wrapped key and IV |
 
-Real-time events (Socket.io): `[TODO: list event names, e.g. the event emitted when a file or message arrives]`
+Real-time events (Socket.io): The event emitted when a file or message arrives.
 
 ---
 
@@ -207,8 +208,8 @@ Real-time events (Socket.io): `[TODO: list event names, e.g. the event emitted w
 **Automated tests: none yet.** `test_db.js` is a manual script that checks the database connection.
 
 **Verified manually on the live deployment**
-- The Neon `file_metadata` table holds wrapped keys and IVs, not readable keys ([screenshot](docs/screenshots/neon-encrypted-db.png)). `[TODO: after moving file bytes into encrypted_data, re-take this screenshot with that column visible]`
-- `[TODO: add only checks you actually did, e.g. "A file sent from user A was downloaded and opened intact by user B" and "User C was denied access to A's file".]`
+- The Neon `file_metadata` table holds wrapped keys and IVs, not readable keys (![screenshot](docs/screenshots/tableneon.png)).
+- A file sent from user A was downloaded and opened intact by user B.
 
 **Planned**
 - Jest and Supertest tests for authentication, ownership checks and the encrypt-decrypt round trip
@@ -220,7 +221,7 @@ Real-time events (Socket.io): `[TODO: list event names, e.g. the event emitted w
 ## Known limitations and roadmap
 
 **Limitations**
-- Public keys come from the server and are not verified out of band, so a malicious server could substitute one. `[TODO: delete this line if you implemented fingerprint verification]`
+- Public keys come from the server and are not verified out of band, so a malicious server could substitute one. 
 - No forward secrecy: a leaked long-term private key exposes past files encrypted to it.
 - File names and sender/receiver IDs are stored in plaintext.
 - Files are limited by Neon's free 1 GB storage and by memory when uploading whole files. `[TODO: add your upload limit]`
